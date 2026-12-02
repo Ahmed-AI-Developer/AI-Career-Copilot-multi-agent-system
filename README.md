@@ -1,48 +1,81 @@
-# Step 2 — LangGraph Multi-Agent Career Copilot (Free)
+# AI Career Copilot — Multi-Agent System
 
-This is your first real **agent**. Unlike Step 1 (just answering questions),
-this one makes a decision — it branches to a different agent depending on
-the result of the previous step. That branching is what makes it "agentic."
+A stateful **LangGraph** multi-agent pipeline that parses a candidate's PDF resume, evaluates fit against a target job description (`0–100` score), and dynamically routes execution to either a **Cover Letter Writer** or a **Skill-Gap Advisor** powered by **Groq (Llama 3.3 70B)**.
 
-## What's happening (in simple words)
+---
 
-1. **Resume Analyzer agent** reads your CV and pulls out key skills + projects
-2. **Job Matcher agent** compares that against a job description you paste in,
-   and gives a match score (0-100)
-3. **Decision point** — the graph looks at the score:
-   - Score 60+  -> goes to **Cover Letter Writer agent**
-   - Score below 60 -> goes to **Skill Gap Advisor agent** instead
-4. You get one final output depending on which path was taken
+## Architecture & Agent Workflow
 
-## How to run it (100% free)
+```text
+START
+  │
+  ▼
+resume_analyzer      ──► Extracts top technical skills & strongest projects from PDF resume
+  │
+  ▼
+job_matcher          ──► Compares resume summary vs. job description; outputs SCORE (0–100) + ANALYSIS
+  │
+  ▼
+route_after_match    ──► Conditional LangGraph edge based on match_score
+  ├── score >= 60 ───► cover_letter_writer  ──► Drafts a tailored 150–200 word cover letter
+  └── score < 60  ───► skill_gap_advisor    ──► Generates 3 actionable skill/project recommendations
+  │
+  ▼
+END
+```
 
-1. ```
+### Key Components
+- **Shared Graph State (`AgentState`):** Carries `resume_text`, `job_description`, `resume_summary`, `match_score`, `match_analysis`, and `final_output` cleanly across nodes.
+- **PDF Resume Ingestion:** Reads structured text directly from local PDF resumes using `pypdf.PdfReader`.
+- **Conditional Agentic Routing:** Uses `StateGraph.add_conditional_edges` via `route_after_match` to branch between application drafting and upskilling guidance rather than following a fixed linear prompt chain.
+
+---
+
+## Tech Stack
+
+- **Orchestration:** LangGraph (`StateGraph`), LangChain
+- **LLM Inference:** Groq (`langchain-groq`, Llama 3.3 70B)
+- **Document Parsing:** `pypdf`
+- **Configuration:** `python-dotenv`
+
+---
+
+## Repository Structure
+
+```text
+AI-Career-Copilot-multi-agent-system/
+├── agent.py              # LangGraph state graph, agent nodes, conditional router & CLI entrypoint
+├── requirements.txt      # Project dependencies (langgraph, langchain, langchain-groq, pypdf)
+├── data/                 # Resume PDF directory (includes sample CV PDF)
+├── .env                  # Environment configuration file for GROQ_API_KEY
+└── .gitignore
+```
+
+---
+
+## Setup & Usage
+
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/AhmedAI-Engineer/AI-Career-Copilot-multi-agent-system.git
+   cd AI-Career-Copilot-multi-agent-system
+   ```
+
+2. **Install dependencies**
+   ```bash
    pip install -r requirements.txt
+   pip install python-dotenv
    ```
-2. Get a free Groq key at https://console.groq.com/keys, then:
+
+3. **Configure your Groq API key**
+   Create or update `.env` in the project root (or export the variable in your shell):
+   ```env
+   GROQ_API_KEY=your_groq_api_key_here
    ```
-   export GROQ_API_KEY="your-key-here"
-   ```
-3. Open `agent.py` and check `RESUME_PATH` points to your CV.
-4. Run:
-   ```
+
+4. **Verify resume path & run**
+   Ensure `RESUME_PATH` in `agent.py` points to your PDF resume (stored under `data/`), then start the CLI workflow:
+   ```bash
    python agent.py
    ```
-5. Paste a real job description (like the AI Engineer one you found),
-   press Enter on an empty line, and watch the agents run in order in
-   your terminal.
-
-## Why this matters for your CV
-
-This single script demonstrates:
-- **State management** (the `AgentState` dict carried through every node)
-- **Multi-step agent orchestration** (LangGraph nodes and edges)
-- **Conditional branching / decision-making** (the core "agentic" behavior)
-- **Real-world use case** (career/job matching, not a toy example)
-
-## What's next (Step 3 preview)
-- Add a **human approval node** before the cover letter is finalized
-- Add a **loop-back**: if the match score is borderline, ask a follow-up
-  question instead of immediately deciding
-- Deploy this with FastAPI so it's a real running service (covers the
-  "cloud platform" requirement from your target job description)
+   Paste a job description into the terminal when prompted and press `Enter` on an empty line to execute the graph.
